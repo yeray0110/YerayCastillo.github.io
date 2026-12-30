@@ -4,6 +4,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "verses": "node scripts/generate-verses.mjs",
+    "prebuild": "npm run verses",
     "build": "node scripts/build.mjs",
     "dev": "node scripts/dev.mjs",
     "db:generate": "drizzle-kit generate"

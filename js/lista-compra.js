@@ -1,25 +1,4 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js';
-import {
-  get,
-  getDatabase,
-  onValue,
-  ref,
-  set
-} from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-database.js';
-
-const firebaseConfig = {
-  apiKey: 'AIzaSyCVMrnHy7S6B0fi4g5yforJupRVvSBgPNw',
-  authDomain: 'our-web19.firebaseapp.com',
-  databaseURL: 'https://our-web19-default-rtdb.europe-west1.firebasedatabase.app',
-  projectId: 'our-web19',
-  storageBucket: 'our-web19.firebasestorage.app',
-  messagingSenderId: '554379671267',
-  appId: '1:554379671267:web:26b9ef61465fc4ff8ff7d6',
-  measurementId: 'G-YGH3E3VFR1'
-};
-
-const firebaseApp = initializeApp(firebaseConfig);
-const database = getDatabase(firebaseApp);
+import { database, get, onValue, ref, set, update } from './firebase.js';
 
 const ingredientStorageKey = 'mi-lista-de-ingredientes-v1';
 const oldFirebaseIngredientsPath = 'shoppingList/ingredients';
@@ -109,13 +88,18 @@ function updateProviderUi() {
 function listenIngredients() {
   if (appState.unsubscribeIngredients) appState.unsubscribeIngredients();
 
+  const source = appState.ingredientsRef;
+  let revision = 0;
   appState.unsubscribeIngredients = onValue(
     appState.ingredientsRef,
     async (snapshot) => {
+      const current = ++revision;
       const remoteIngredients = normaliseRemoteIngredients(snapshot.val());
 
       if (!remoteIngredients.length && appState.provider === 'breaks' && !appState.hasMigratedOldFirebase) {
         const oldFirebaseIngredients = await readOldFirebaseIngredients();
+        // Reading legacy data may finish after a supplier change or a newer snapshot.
+        if (source !== appState.ingredientsRef || current !== revision) return;
         appState.hasMigratedOldFirebase = true;
 
         if (oldFirebaseIngredients.length) {
@@ -131,8 +115,7 @@ function listenIngredients() {
 
         if (legacyIngredients.length) {
           appState.ingredients = legacyIngredients;
-          await saveIngredients();
-          localStorage.removeItem(ingredientStorageKey);
+          if (await saveIngredients()) localStorage.removeItem(ingredientStorageKey);
           return;
         }
       }
@@ -170,7 +153,7 @@ function readLocalIngredients() {
 }
 
 function normaliseRemoteIngredients(value) {
-  return normaliseIngredientArray(Object.values(value || {}));
+  return normaliseIngredientArray(Object.entries(value || {}).map(([id, item]) => ({ ...item, id })));
 }
 
 function normaliseIngredientArray(ingredients) {
@@ -208,6 +191,7 @@ async function saveIngredients() {
 
   try {
     await set(appState.ingredientsRef, ingredientsToFirebaseObject());
+    return true;
   } catch (error) {
     console.error('The ingredient list could not be saved to Firebase.', error);
     showToast('Could not save to Firebase.');
@@ -240,7 +224,10 @@ function updateQuantity(event) {
 
   ingredient.quantity = normaliseQuantity(input.value);
   ingredient.checked = false;
-  saveIngredients();
+  update(ref(database, `shoppingList/lists/${appState.provider}/ingredients/${ingredient.id}`), {
+    quantity: ingredient.quantity,
+    checked: false
+  }).catch(() => showToast('Could not save quantity.'));
   renderShoppingList();
 }
 
@@ -319,6 +306,20 @@ function renderShoppingApp() {
 
 function renderIngredientList() {
   const { ingredientList, ingredientCount, emptyIngredients } = appState.elements;
+  // Firebase echoes every quantity change. Keep the numeric keyboard open.
+  const active = document.activeElement;
+  const inputs = ingredientList.querySelectorAll('[data-quantity-id]');
+  if (active?.dataset.quantityId && ingredientList.contains(active) &&
+      inputs.length === appState.ingredients.length &&
+      appState.ingredients.every(({ id, name, unit }, i) =>
+        inputs[i].dataset.quantityId === id &&
+        inputs[i].parentElement.querySelector('.ingredient-name').textContent === name &&
+        inputs[i].parentElement.querySelector('.ingredient-unit').textContent === (unit || 'No unit'))) {
+    inputs.forEach((input, i) => {
+      if (input !== active) input.value = appState.ingredients[i].quantity;
+    });
+    return;
+  }
   ingredientList.replaceChildren();
   ingredientCount.textContent = `${appState.ingredients.length} ${appState.ingredients.length === 1 ? 'saved item' : 'saved items'}`;
 
@@ -351,7 +352,7 @@ function renderIngredientList() {
     quantity.placeholder = '—';
     quantity.value = ingredient.quantity;
     quantity.dataset.quantityId = ingredient.id;
-    quantity.setAttribute('aria-label', `Cantidad de ${ingredient.name}`);
+    quantity.setAttribute('aria-label', `Quantity of ${ingredient.name}`);
 
     const actions = document.createElement('div');
     actions.className = 'row-actions';

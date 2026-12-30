@@ -1,0 +1,35 @@
+:root {
+  color-scheme: dark;
+  --sky: #000;
+  --page-edge-color: #000;
+  --ink: #f4f4f4;
+  --muted: #bcbfc4;
+  --accent: #87d6ff;
+  --line: #383838;
+  --shadow: none;
+  color: var(--ink);
+}
+
+html, body, #root, .sidebar, .notes-panel, .top-bar {
+  background: #000;
+}
+
+.book-button, .result, .mini-list button, .chapter, .icon-button,
+.tool-button, .search-shell, .version-select option, textarea,
+.inline-note-actions button, .sync-panel, .stats-grid div, .selection-menu {
+  background: #191919;
+}
+
+.book-button:hover, .book-button.is-active, .result:hover,
+.mini-list button:hover, .chapter.is-active, .tool-button.is-on,
+.verse:hover, .verse.is-active, .verse.has-note {
+  background: #23343e;
+}
+
+.search-shell input::placeholder, textarea::placeholder {
+  color: var(--muted);
+}
+
+.inline-note label {
+  color: #91dfbd;
+}

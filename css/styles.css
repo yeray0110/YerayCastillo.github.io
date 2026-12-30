@@ -322,14 +322,6 @@ body::after {
   margin: 0 auto;
 }
 
-.playlist-kicker {
-  margin: 0 0 8px;
-  color: #ffbf57;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-}
-
 .playlist-section h2 {
   margin: 0;
   color: whitesmoke;

@@ -13,16 +13,15 @@
   <link href="https://fonts.googleapis.com/css2?family=Chewy&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css?v=verse-minimal-1">
 </head>
-<body data-initial-section="poems">
+<body>
   <div class="background-container" aria-hidden="true">
-    <div id="background-pooh" class="background-layer background-pooh hidden"></div>
-    <div id="background-gradient" class="background-layer background-gradient hidden"></div>
-    <div id="playlist-background" class="background-layer playlist-background hidden"></div>
-    <div id="anniversary-background" class="background-layer anniversary-background hidden"></div>
-    <div id="board-background" class="background-layer board-background hidden"></div>
   </div>
-  <main class="content"><section id="home-section" class="home-section hidden"></section><div id="sections-root"></div></main>
-  <button id="menu" type="button" aria-label="Back to main menu"><img src="images/icon.png" alt="" class="menu-image"></button>
-  <script type="module" src="js/app.js?v=daily-1"></script>
+  <main class="content">
+    <section id="poems-section" class="section poems-section">
+      <div class="poems-board" id="poems-board"><p class="poems-status" role="status">Connecting to Firebase...</p></div>
+    </section>
+  </main>
+  <a id="menu" href="index.html" aria-label="Back to main menu"><img src="images/icon.png" alt="" class="menu-image"></a>
+  <script type="module" src="js/poems.js"></script>
 </body>
 </html>
