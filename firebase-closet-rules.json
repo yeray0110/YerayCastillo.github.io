@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "closet": {
+      ".read": true,
+      ".write": true,
+      "items": {
+        "$itemId": {
+          ".validate": "newData.hasChildren(['owner', 'name', 'category', 'imageUrl', 'createdAt']) && newData.child('owner').isString() && (newData.child('owner').val() === 'yeray' || newData.child('owner').val() === 'dani') && newData.child('name').isString() && newData.child('name').val().length <= 70 && newData.child('category').isString() && newData.child('imageUrl').isString() && newData.child('imageUrl').val().length <= 1200000"
+        }
+      },
+      "outfits": {
+        "$outfitId": {
+          ".validate": "newData.hasChildren(['owner', 'name', 'date', 'itemIds', 'createdAt']) && newData.child('owner').isString() && (newData.child('owner').val() === 'yeray' || newData.child('owner').val() === 'dani') && newData.child('name').isString() && (!newData.hasChild('imageUrl') || newData.child('imageUrl').val().length <= 1200000) && (!newData.hasChild('layout') || newData.child('layout').numChildren() <= 20)"
+        }
+      }
+    }
+  }
+}

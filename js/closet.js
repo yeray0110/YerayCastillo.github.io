@@ -9,13 +9,6 @@ import {
   set,
   update
 } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-database.js';
-import {
-  deleteObject,
-  getDownloadURL,
-  getStorage,
-  ref as storageRef,
-  uploadBytes
-} from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-storage.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyCVMrnHy7S6B0fi4g5yforJupRVvSBgPNw',
@@ -30,7 +23,6 @@ const firebaseConfig = {
 
 const firebaseApp = initializeApp(firebaseConfig);
 const database = getDatabase(firebaseApp);
-const storage = getStorage(firebaseApp);
 
 const categoryLabels = {
   tshirt: 'T-shirt', jeans: 'Jeans', shirt: 'Shirt', sweater: 'Sweater',
@@ -80,7 +72,7 @@ function openDemo() {
   for (const [id, [name, category, color]] of Object.entries(samples)) {
     closet.records.items[id] = { owner: 'yeray', name, category, color, createdAt: -Object.keys(samples).indexOf(id) };
   }
-  closet.records.outfits = JSON.parse(localStorage.getItem(demoKey) || '{}');
+  closet.records.outfits = {};
   closet.selectedItemIds = new Set(['jacket', 'tee', 'denim', 'loafers']);
   refreshProfile();
   showView('ideas');
@@ -231,7 +223,6 @@ function normaliseItems(value) {
       category: categoryLabels[item.category] ? item.category : 'accessory',
       color: cleanText(item.color, 32),
       imageUrl: typeof item.imageUrl === 'string' ? item.imageUrl : '',
-      storagePath: typeof item.storagePath === 'string' ? item.storagePath : '',
       createdAt: toNumber(item.createdAt)
     }))
     .filter((item) => item.name)
@@ -245,7 +236,6 @@ function normaliseOutfits(value) {
       name: cleanText(outfit.name, 70),
       date: typeof outfit.date === 'string' ? outfit.date : '',
       imageUrl: typeof outfit.imageUrl === 'string' ? outfit.imageUrl : '',
-      storagePath: typeof outfit.storagePath === 'string' ? outfit.storagePath : '',
       itemIds: Object.keys(outfit.itemIds || {}),
       layout: outfit.layout,
       createdAt: toNumber(outfit.createdAt)
@@ -328,10 +318,7 @@ async function addItem(event) {
   setFormBusy(form, true);
   document.querySelectorAll('[data-owner]').forEach(button => button.disabled = true);
   try {
-    const image = await uploadImage(preparedFile, `closet/items/${itemRef.key}`);
-    if (!image) return;
-    item.imageUrl = image.url;
-    item.storagePath = image.storagePath;
+    item.imageUrl = await imageDataUrl(preparedFile);
     await set(itemRef, item);
     form.reset();
     collapseItemForm();
@@ -356,18 +343,18 @@ async function addOutfit(event) {
 
   const form = event.currentTarget;
   const selectedItemIds = Array.from(form.querySelectorAll('[name="outfitItem"]:checked')).map((input) => input.value);
-  const outfitRef = push(closet.refs.outfits);
   const owner = closet.owner;
-  const image = await resolveImageSource(form, `closet/outfits/${outfitRef.key}`);
-  if (!image) return;
-  if (owner !== closet.owner) return deleteStoredImage(image.storagePath);
+  const file = form.elements.photo.files[0];
+  if (!file) return showToast('Add a photo first.');
+  const image = await imageDataUrl(file);
+  if (owner !== closet.owner) return;
+  const outfitRef = push(closet.refs.outfits);
 
   const outfit = {
     name: createNextOutfitName(),
     date: getTodayKey(),
     owner,
-    imageUrl: image.url,
-    storagePath: image.storagePath,
+    imageUrl: image,
     itemIds: selectedItemIds.reduce((ids, id) => ({ ...ids, [id]: true }), {}),
     createdAt: serverTimestamp()
   };
@@ -387,28 +374,22 @@ async function addOutfit(event) {
   }
 }
 
-async function resolveImageSource(form, folderPath) {
-  const [file] = form.elements.photo.files;
-
-  if (file) return uploadImage(file, folderPath);
-
-  showToast('Add a photo first.');
-  return null;
-}
-
-async function uploadImage(file, folderPath) {
-  const safeName = file.name.replace(/[^a-z0-9._-]/gi, '-').toLowerCase();
-  const path = `${folderPath}/${Date.now()}-${safeName}`;
-  const fileRef = storageRef(storage, path);
-
-  try {
-    await uploadBytes(fileRef, file, { contentType: file.type || 'image/jpeg' });
-    return { url: await getDownloadURL(fileRef), storagePath: path };
-  } catch (error) {
-    console.error('Closet image could not be uploaded:', error);
-    showToast('Photo upload failed. Check Firebase Storage rules.');
-    return null;
-  }
+async function imageDataUrl(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 900 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .7));
+  if (!blob) throw new Error('Could not compress image');
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 }
 
 function renderCloset() {
@@ -803,7 +784,6 @@ async function deleteItem(item) {
   try {
     await remove(databaseRef(database, `closet/items/${item.id}`));
     if (Object.keys(updates).length) await update(databaseRef(database), updates);
-    await deleteStoredImage(item.storagePath);
     closet.selectedItemIds.delete(item.id);
     showToast(`${item.name} deleted.`);
   } catch (error) {
@@ -823,21 +803,10 @@ async function deleteOutfit(outfit) {
 
   try {
     await remove(databaseRef(database, `closet/outfits/${outfit.id}`));
-    await deleteStoredImage(outfit.storagePath);
     showToast(`${outfit.name} deleted.`);
   } catch (error) {
     console.error('Outfit could not be deleted:', error);
     showToast('Could not delete that outfit.');
-  }
-}
-
-async function deleteStoredImage(path) {
-  if (!path) return;
-
-  try {
-    await deleteObject(storageRef(storage, path));
-  } catch (error) {
-    console.warn('Stored image could not be deleted:', error);
   }
 }
 
