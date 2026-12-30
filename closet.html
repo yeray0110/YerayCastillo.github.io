@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A private digital closet for clothes, outfits, and outfit ideas.">
+  <title>Our Closet</title>
+  <script type="importmap">
+    {"imports":{"onnxruntime-web":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.wasm.min.mjs"}}
+  </script>
+  <link rel="stylesheet" href="css/closet.css">
+</head>
+<body>
+  <main class="closet-shell">
+    <header class="closet-header">
+      <a class="back-link" href="index.html" aria-label="Back to the home page">← Back</a>
+      <h1>Our Closet</h1>
+      <nav class="people" aria-label="Profile">
+        <button data-owner="yeray" aria-pressed="true">Yeray</button>
+        <button data-owner="dani" aria-pressed="false">Dani</button>
+      </nav>
+    </header>
+
+    <section class="closet-tabs" aria-label="Closet views">
+      <button class="tab-button is-active" type="button" data-view="wardrobe">Wardrobe</button>
+      <button class="tab-button" type="button" data-view="outfits">Outfits</button>
+      <button class="tab-button" type="button" data-view="ideas">Ideas</button>
+    </section>
+
+    <section class="closet-view" data-panel="wardrobe">
+      <div class="panel-heading"><h2>My looks</h2><span id="look-count"></span>
+        <button class="primary-button" id="create-look">+ Create outfit</button>
+      </div>
+      <div class="closet-grid" id="looks"></div>
+    </section>
+
+    <section class="closet-view hidden" data-panel="outfits">
+      <div class="closet-layout">
+        <form id="item-form" class="closet-form is-collapsed" autocomplete="off">
+          <button class="form-toggle" type="button" aria-expanded="false" aria-controls="item-form-fields">
+            <span>
+
+              <span class="toggle-title">Add clothing</span>
+            </span>
+            <span class="toggle-icon" aria-hidden="true">+</span>
+          </button>
+
+          <div id="item-form-fields" class="form-fields">
+            <label>
+              Name
+              <input name="name" type="text" maxlength="70" placeholder="White shirt" required>
+            </label>
+
+            <div class="form-grid">
+              <label>
+                Category
+                <select name="category" required>
+                  </select>
+              </label>
+
+              <label>
+                Color
+                <input name="color" type="text" maxlength="32" placeholder="Cream">
+              </label>
+            </div>
+
+            <label>
+              Garment photo
+              <input name="photo" type="file" accept="image/*" required>
+            </label>
+
+            <div id="cutout" hidden>
+              <img alt="Garment preview">
+              <p role="status"></p>
+              <button type="button">Retry</button>
+              <label><input type="checkbox"> Use original photo</label>
+            </div>
+            <button class="primary-button" type="submit">Save clothing item</button>
+          </div>
+        </form>
+
+        <section class="closet-panel" aria-labelledby="items-title">
+          <div class="filters">
+            <h2 id="items-title">Pieces</h2>
+            <span id="item-count" aria-live="polite"></span>
+            <select id="category-filter" aria-label="Filter by category"><option value="">All categories</option></select>
+            <select id="color-filter" aria-label="Filter by color"><option value="">All colors</option></select>
+          </div>
+          <div id="items-grid" class="closet-grid"></div>
+        </section>
+      </div>
+      <div class="closet-layout">
+        <form id="outfit-form" class="closet-form" autocomplete="off">
+          <details><summary>+ Add outfit</summary><div class="form-fields">
+
+          <label>
+            Outfit photo
+            <input name="photo" type="file" accept="image/*" required>
+          </label>
+
+          <fieldset class="item-picker">
+            <legend>Clothes in this outfit</legend>
+            <div id="outfit-items" class="picker-grid"></div>
+          </fieldset>
+
+          <button class="primary-button" type="submit">Save outfit</button>
+          </div></details>
+        </form>
+
+        <section class="closet-panel" aria-labelledby="outfits-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">SAVED OUTFITS</p>
+              <h2 id="outfits-title">Outfit gallery</h2>
+            </div>
+            <span id="outfit-count" class="count-pill">0 outfits</span>
+          </div>
+          <div id="outfits-grid" class="closet-grid outfits-grid"></div>
+        </section>
+      </div>
+    </section>
+
+    <section class="closet-view hidden" data-panel="ideas">
+      <div class="ideas-layout">
+        <section class="closet-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">CHOOSE CLOTHES</p>
+              <h2>Create outfit</h2>
+            </div>
+            <button class="primary-button" id="save-look" disabled>Save outfit</button>
+            <button id="clear-selection" class="text-button" type="button">Clear</button>
+          </div>
+          <p id="example" role="status" hidden>Preparing sample…</p>
+          <div class="builder">
+            <div id="composition" class="flatlay" hidden></div>
+            <div id="idea-items" class="idea-item-list"></div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="js/closet.js"></script>
+</body>
+</html>
